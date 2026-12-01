@@ -43,6 +43,24 @@ class VisionCaptureTest(unittest.TestCase):
         self.vision.queue_t.join(2)
         self.assertFalse(self.vision.queue_t.is_alive())
 
+    def test_already_solved_cube_skips_solver_and_grippers(self):
+        solved = "".join(face * 9 for face in "URFDLB")
+        self.function.sv.solve.side_effect = AssertionError("solved cube reached solver")
+        with patch.object(self.vision, "wait_for_cube", return_value=solved):
+            self.function.SolvingCube()
+        self.function.sv.solve.assert_not_called()
+        self.hardware.open_hand.assert_not_called()
+        self.hardware.catch_both.assert_not_called()
+        self.function.moving.steps_Move.assert_not_called()
+
+    def test_scrambled_cube_reaches_solver(self):
+        scrambled = "UUUUUUUUUBBBRRRRRRRRRFFFFFFDDDDDDDDDFFFLLLLLLLLLBBBBBB"
+        self.function.sv.solve.side_effect = ValueError("solver reached")
+        with patch.object(self.vision, "wait_for_cube", return_value=scrambled):
+            with self.assertRaisesRegex(ValueError, "solver reached"):
+                self.function.SolvingCube()
+        self.function.sv.solve.assert_called_once_with(scrambled, 0, 0.08)
+
     def test_drop_followed_by_complete_batch(self):
         batches = [[MagicMock(size=1) for _ in self.cameras] for _ in range(4)]
         for i, camera in enumerate(self.cameras):

@@ -29,6 +29,9 @@ def SolvingCube():
     # input("按键开始解算魔方")
     # CubeState = 'BDBDUUFUFLLULRDBBLRFUBFFBURLBDRDRFLDUFDRLDRUDRRLLBFFBU'
     cube_state = vision_.wait_for_cube()
+    if cube_state == ''.join(face * 9 for face in 'URFDLB'):
+        print('魔方已复原，无需转动。')
+        return
     # time_begin = time.time()
     
     # print('识别时间 = ' + str(time.time()-time_begin))
