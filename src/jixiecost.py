@@ -2,8 +2,6 @@
 import time
 from copy import deepcopy
 
-import twophase.solver as sv
-
 # arm_slow_time_90 = 0.17
 # arm_slow_time_180 = 0.19
 # arm_Medium_time_90 = 0.095
@@ -425,6 +423,8 @@ def sousuo(code):
     return cost
 
 if __name__ == '__main__':
+    import twophase.solver as sv
+
     betime = time.time()
     cubestring = 'RDLRUFLRDRUDLRLLBLUFBLFFUBURRBFDUUDBDUFBLBRDFFLFUBDDRB'
     Solution = sv.solve(cubestring, 0, 0.08)
