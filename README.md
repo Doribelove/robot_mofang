@@ -8,6 +8,36 @@
 该系统已完成从图像采集、状态识别、公式求解、机械动作优化到 ODrive/Arduino 执行的完整流程，
 当前仓库以 2024 年更新的“按键夹”版本作为正式版本。
 
+## 一条命令看双臂怎么还原魔方
+
+装好 Docker，运行 [Robot Mofang](https://github.com/Doribelove/robot_mofang/pkgs/container/robot-mofang) 的内置示例。镜像支持 Linux amd64 和 arm64，求解表已随镜像打包。
+
+```bash
+docker run --rm ghcr.io/doribelove/robot-mofang
+```
+
+程序从 `R U2 F' L D2 B R' U` 开始，计算复原公式，再用 [双臂动作表](src/jixiecost.py) 规划换手和转腕。这个示例有 8 步转面，合并后从 71 条指令减到 38 条。程序逐条回放指令，核对转动的面和方向，最后在终端并排显示打乱和复原后的六面展开图。
+
+想看哪只手在转面、哪只手松开后回位，可以导出离线回放页。用浏览器打开生成的 `cube.html`，拖动进度条或按左右方向键逐步查看。
+
+```bash
+docker run --rm ghcr.io/doribelove/robot-mofang --html > cube.html
+```
+
+<details>
+<summary>自定义打乱、输入 54 个面贴、导出 JSON</summary>
+
+```bash
+docker run --rm ghcr.io/doribelove/robot-mofang --scramble "R U R' U' F2" --steps
+docker run --rm ghcr.io/doribelove/robot-mofang --facelets DRLUUBFBRBLURRLRUBLRDDFDLFUFUFFDBRDUBRUFLLFDDBFLUBLRBD --json
+```
+
+`--scramble` 接受以空格分隔的转法。`--facelets` 按上、右、前、下、左、后（URFDLB）的顺序输入，面对每一面逐行读取。两种输入都可搭配 `--steps`、`--json` 或 `--html`。已复原的魔方返回零条指令。
+
+离线版本调用 [Kociemba 1.2.1](https://pypi.org/project/kociemba/1.2.1/) 的独立命令行求解器，源码和许可文件位于镜像的 `/usr/share/doc/kociemba/`。本地构建可在仓库根目录执行 `docker build -t robot-mofang .`。
+
+</details>
+
 ## 实物与演示
 
 ![整机结构与硬件集成：双臂夹爪、相机与驱动控制](https://doribelove.github.io/media/cube-hardware-overview.jpg)
