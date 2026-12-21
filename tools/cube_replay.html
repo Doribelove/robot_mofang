@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>双臂魔方机器人 · 动作回放</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#17191e;background:#f3f4f6;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+body{max-width:1024px;margin:clamp(18px,5vh,72px) auto;padding:0 18px}
+header,footer,.controls,.hands,.counter{display:flex;align-items:center;gap:12px}
+header,footer,.counter{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,3.4vw,32px);letter-spacing:-.03em}
+h2{font-size:24px;margin:6px 0 12px}small,footer{color:#5c6472;font-size:13px}
+code,output,.mono{font:500 15px/1.6 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-size:11px;font-weight:650;letter-spacing:.14em}
+main{margin:22px 0 14px;border:1px solid #dadde2;background:white;border-radius:18px;overflow:hidden}
+.stage{display:grid;grid-template-columns:1.35fr 1fr;align-items:center}
+.net{display:grid;grid-template-columns:repeat(4,1fr);gap:1.7%;padding:8% 6% 10%;background:#181c23}
+.face{aspect-ratio:1;display:grid;grid-template:repeat(3,minmax(0,1fr)) / repeat(3,minmax(0,1fr));gap:4%}
+.face:nth-child(1){grid-column:2}.face:nth-child(2){grid-column:1}
+.face:nth-child(6){grid-column:2}
+.tile{display:grid;place-items:center;border-radius:14%;font:600 clamp(10px,1.6vw,16px)/1 system-ui;color:#101319}
+.U{background:#f6f8fc}.R{background:#fb5854}.F{background:#32c88e}
+.D{background:#ffd24c}.L{background:#ff953f}.B{background:#579bff}
+aside{padding:clamp(18px,3vw,32px)}
+.hands{margin:18px 0}.hands div{flex:1;background:#f3f4f6;padding:12px 14px;border-radius:10px}
+.hands b,aside code{display:block}.hands b{font-size:17px;margin-top:4px}
+aside code{overflow-wrap:anywhere}#formula{margin:4px 0 12px}#current{color:#535b68;min-height:24px}
+.transport{padding:18px 24px;border-top:1px solid #e1e4ea}input{accent-color:#222733;width:100%;margin:14px 0;cursor:pointer}
+button{font:inherit;font-size:14px;background:white;border:1px solid #d9dce1;border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:#242932}button:disabled{opacity:.38;cursor:default}
+#play{background:#17191e;color:white;min-width:84px}#reset{margin-left:auto}
+footer{flex-wrap:wrap}summary{cursor:pointer;font-size:13px;color:#515969}
+@media(max-width:700px){
+body{max-width:530px;padding:0 12px}.stage{grid-template-columns:1fr}
+header>small,footer span:last-child{display:none}.net{padding:6% 8% 8%}main{margin-top:12px}
+h2{font-size:21px;margin:4px 0}.hands{margin:12px 0}.hands div{padding:8px 12px}
+.transport{padding:14px 16px}.controls{gap:6px}button{padding:8px 9px}#play{min-width:64px}
+}
+</style>
+<header>
+  <div><small class="eyebrow">ROBOT MOFANG &nbsp; / &nbsp; DUAL ARM</small><h1>双臂魔方机器人</h1></div>
+  <small>离线回放 &nbsp; / &nbsp; 3 × 3</small>
+</header>
+<main>
+  <section class="stage">
+    <div class="net" id="cube" role="img" aria-label="魔方六面展开图"></div>
+    <aside>
+      <small class="eyebrow" id="phase"></small>
+      <h2 id="action" aria-live="polite"></h2>
+      <p class="mono" id="current"></p>
+      <div class="hands">
+        <div><small>左爪 · LH</small><b id="left"></b></div>
+        <div><small>右爪 · RH</small><b id="right"></b></div>
+      </div>
+      <small>复原公式</small><code id="formula"></code>
+      <details><summary id="source"></summary><code id="input"></code></details>
+    </aside>
+  </section>
+  <section class="transport">
+    <div class="counter"><output id="position" for="step"></output><small id="count"></small></div>
+    <input type="range" id="step" min="0" value="0" aria-label="指令位置">
+    <div class="controls">
+      <button id="back">上一步</button><button id="play">播放</button>
+      <button id="next">下一步</button><button id="reset">回到起点</button>
+    </div>
+  </section>
+</main>
+<footer><span>中心字母标记原始面向，整块换向时一起转动。</span><span>← / → 切换指令</span></footer>
+<script type="application/json" id="plan">
+__PLAN__
+</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const data = JSON.parse(el("plan").textContent);
+const total = data.commands.length;
+let at = 0, timer = null;
+const faces = Array.from("ULFRBD", face => {
+  const grid = document.createElement("div");
+  grid.className = "face";
+  el("cube").append(grid);
+  return Array.from({length:9}, (_, n) => {
+    const tile = document.createElement("span");
+    grid.append(tile);
+    return {tile, index:9*"URFDLB".indexOf(face)+n, center:n === 4};
+  });
+}).flat();
+const hands = [{L:true, R:true}];
+for (const [part, verb] of data.commands) {
+  const grip = {...hands[hands.length-1]};
+  if (part[1] === "H") grip[part[0]] = verb === "close";
+  hands.push(grip);
+}
+el("formula").textContent = data.solution || "无需转动";
+el("source").textContent = data.scramble ? "查看打乱公式" : "查看初始面贴";
+el("input").textContent = data.scramble || data.facelets;
+el("count").textContent = data.turn_count+" 步转面 · "+data.before_merge+" → "+total+" 条指令";
+el("step").max = total;
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  el("play").textContent = "播放";
+}
+function show(n) {
+  at = Math.max(0, Math.min(total, n));
+  if (at === total) stop();
+  const frame = data.frames[at];
+  for (const {tile, index, center} of faces) {
+    tile.className = "tile "+frame[index];
+    tile.textContent = center ? frame[index] : "";
+  }
+  const grip = hands[at];
+  el("left").textContent = grip.L ? "夹紧" : "松开";
+  el("right").textContent = grip.R ? "夹紧" : "松开";
+  el("step").value = at;
+  el("position").textContent = "指令 "+at+" / "+total;
+  el("back").disabled = el("reset").disabled = at === 0;
+  el("next").disabled = at === total;
+  el("play").disabled = !total;
+  el("phase").textContent = at === total ? "六面已复原" : at ? "执行中" : "初始状态";
+  const cmd = data.commands[at-1];
+  el("current").textContent = cmd ? cmd.join("  ") : "LW / RW  ·  左腕 / 右腕";
+  if (!cmd) {
+    el("action").textContent = total ? "双爪夹紧" : "无需转动";
+    return;
+  }
+  const [part, verb, angle] = cmd;
+  const side = part[0] === "L" ? "左" : "右";
+  const type = !grip[part[0]] ? "回位" : grip.L && grip.R ? "转面" : "整块换向";
+  el("action").textContent = part[1] === "H"
+    ? side+"爪"+(verb === "open" ? "松开" : "夹紧")
+    : side+"腕"+type+" "+angle+"°";
+}
+function seek(n) { stop(); show(n); }
+el("step").oninput = event => seek(Number(event.target.value));
+el("back").onclick = () => seek(at-1);
+el("next").onclick = () => seek(at+1);
+el("reset").onclick = () => seek(0);
+el("play").onclick = () => {
+  if (timer !== null) return stop();
+  if (at === total) show(0);
+  el("play").textContent = "暂停";
+  timer = setInterval(() => show(at+1), 650);
+};
+document.addEventListener("keydown", event => {
+  if (event.target === el("step")) return;
+  if (event.key === "ArrowLeft") seek(at-1);
+  if (event.key === "ArrowRight") seek(at+1);
+});
+show(0);
+</script>
+</html>
